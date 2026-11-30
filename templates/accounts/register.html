@@ -1,13 +1,20 @@
-{% extends "base.html" %}{% block title %}Register · MeritDraft{% endblock %}
-{% block content %}
-<div class="card narrow">
-  <h1>Create account</h1>
-  <p class="muted">See who really wrote the paper.</p>
+{% extends "auth_base.html" %}{% block title %}Register · MeritDraft{% endblock %}
+{% block form_width %} wide{% endblock %}
+{% block auth_content %}
+  <h1>Create your account</h1>
+  <p class="lede">Students create and edit projects. Instructors get a read-only view of every project, change and point.</p>
   <form method="post" novalidate>{% csrf_token %}
-    {{ form.non_field_errors }}
-    {% include "accounts/_form_fields.html" %}
-    <button class="btn" type="submit">Register</button>
+    {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|striptags }}</div>{% endif %}
+    <div class="fields">
+      {% include "accounts/_field.html" with field=form.first_name %}
+      {% include "accounts/_field.html" with field=form.last_name %}
+      {% include "accounts/_field.html" with field=form.username full=True %}
+      {% include "accounts/_field.html" with field=form.email full=True %}
+      {% include "accounts/_field.html" with field=form.role full=True %}
+      {% include "accounts/_field.html" with field=form.password1 full=True %}
+      {% include "accounts/_field.html" with field=form.password2 full=True %}
+    </div>
+    <button class="btn" type="submit">Create account</button>
   </form>
-  <p>Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
-</div>
+  <p class="switch">Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
 {% endblock %}
