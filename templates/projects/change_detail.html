@@ -2,50 +2,55 @@
 {% block content %}
 <div class="layout">{% include "accounts/_sidebar.html" %}
 <section>
-  <div class="card">
+  <header class="page-head">
+    <p class="crumb"><a href="{{ project.get_absolute_url }}">{{ project.name }}</a></p>
     <div class="row"><h1>Change #{{ change.pk }}</h1><span class="badge {{ change.status }}">{{ change.get_status_display }}</span></div>
-    <p class="muted">Project: <a href="{{ project.get_absolute_url }}">{{ project.name }}</a></p>
-    <table>
-      <tr><th>Author</th><td>{{ change.author.display_name }} (@{{ change.author.username }})</td></tr>
-      <tr><th>Tag</th><td>{{ change.get_tag_display }}</td></tr>
+  </header>
+
+  {% if change.is_stale %}<div class="warn">The official text changed after this was submitted, so it can't be approved as is. The author must edit and resubmit it.</div>{% endif %}
+
+  <div class="section">
+    <h2 style="margin-bottom:1rem">Changes</h2>
+    <div class="legend"><span><span class="diff-insert">added words</span></span><span><span class="diff-delete">removed words</span></span></div>
+    <div class="manuscript"><div class="diff">{% for op, text in segments %}<span class="diff-{{ op }}">{{ text }}</span> {% endfor %}</div></div>
+  </div>
+
+  <div class="section">
+    <h2 style="margin-bottom:1rem">Details</h2>
+    <table class="kv">
+      <tr><th>Author</th><td>{{ change.author.display_name }} <span class="muted">@{{ change.author.username }}</span></td></tr>
+      <tr><th>Type</th><td>{{ change.get_tag_display }}</td></tr>
       <tr><th>Submitted</th><td>{{ change.created_at|date:"M d, Y H:i" }}</td></tr>
       {% if change.note %}<tr><th>Note</th><td>{{ change.note }}</td></tr>{% endif %}
-      <tr><th>Words added</th><td>{{ added }} <span class="muted">(removed: {{ removed }})</span></td></tr>
+      <tr><th>Words added</th><td><span class="num">{{ added }}</span> <span class="muted">(removed: {{ removed }})</span></td></tr>
       <tr><th>{% if change.status == 'approved' %}Points earned{% else %}Points if approved{% endif %}</th>
-        <td class="pts">{% if change.status == 'approved' %}{{ change.points|floatformat:1 }}{% elif change.status == 'pending' %}{{ preview_points|floatformat:1 }}{% else %}—{% endif %}</td></tr>
-      {% if change.reviewer %}<tr><th>Reviewed by</th><td>{{ change.reviewer.username }} on {{ change.reviewed_at|date:"M d, Y H:i" }}</td></tr>
+        <td>{% if change.status == 'approved' %}<span class="pts">{{ change.points|floatformat:1 }}</span>{% elif change.status == 'pending' %}<span class="pts">{{ preview_points|floatformat:1 }}</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+      {% if change.reviewer %}<tr><th>Reviewed by</th><td>{{ change.reviewer.username }} <span class="muted">on {{ change.reviewed_at|date:"M d, Y H:i" }}</span></td></tr>
       {% if change.review_note %}<tr><th>Review note</th><td>{{ change.review_note }}</td></tr>{% endif %}{% endif %}
     </table>
-    {% if change.is_stale %}<div class="warn" style="margin-top:1rem">The official text changed after this was submitted, so it can't be approved as is. The author must edit and resubmit it.</div>{% endif %}
   </div>
-
-  <div class="card">
-    <h2>Changes</h2>
-    <p class="muted"><span class="diff-insert">added words</span> &nbsp; <span class="diff-delete">removed words</span></p>
-    <div class="diff">{% for op, text in segments %}<span class="diff-{{ op }}">{{ text }}</span> {% endfor %}</div>
-  </div>
-
-  {% if can_edit %}
-  <div class="card actions">
-    <a class="btn secondary" href="{% url 'projects:change_edit' change.pk %}">Edit</a>
-    <form method="post" action="{% url 'projects:change_delete' change.pk %}" onsubmit="return confirm('Delete this change?')">{% csrf_token %}
-      <button class="btn danger" type="submit">Delete</button></form>
-  </div>
-  {% endif %}
 
   {% if needs_other_leader %}<div class="warn">You are this change's author, so another Leader of the project must review it.</div>{% endif %}
 
   {% if can_review %}
-  <div class="card">
+  <div class="panel form-panel">
     <h2>Review this change</h2>
-    <form method="post" action="{% url 'projects:change_review' change.pk %}">{% csrf_token %}
-      <label for="review_note">Review note (required when rejecting)</label>
+    <form method="post" action="{% url 'projects:change_review' change.pk %}" style="margin-top:1rem">{% csrf_token %}
+      <label for="review_note">Review note <span class="muted" style="font-weight:400">(required when rejecting)</span></label>
       <textarea id="review_note" name="review_note" rows="3" maxlength="500"></textarea>
-      <div class="actions" style="margin-top:.8rem">
-        <button class="btn ok" type="submit" name="decision" value="approve">✔ Approve &amp; merge</button>
-        <button class="btn danger" type="submit" name="decision" value="reject">✖ Reject</button>
+      <div class="actions" style="margin-top:1.25rem">
+        <button class="btn ok" type="submit" name="decision" value="approve">Approve and merge</button>
+        <button class="btn danger" type="submit" name="decision" value="reject">Reject</button>
       </div>
     </form>
+  </div>
+  {% endif %}
+
+  {% if can_edit %}
+  <div class="actions">
+    <a class="btn secondary" href="{% url 'projects:change_edit' change.pk %}">Edit change</a>
+    <form method="post" action="{% url 'projects:change_delete' change.pk %}" onsubmit="return confirm('Delete this change?')">{% csrf_token %}
+      <button class="btn danger" type="submit">Delete change</button></form>
   </div>
   {% endif %}
 </section></div>

@@ -1,6 +1,9 @@
-{% extends "base.html" %}{% block title %}Access denied{% endblock %}
+{% extends "base.html" %}{% block title %}Access denied · MeritDraft{% endblock %}
 {% block content %}
-<div class="card narrow"><h1>403 — Access denied</h1>
-<p>You don't have permission to view this page with your current role.</p>
-{% if user.is_authenticated %}<a class="btn" href="{{ user.dashboard_url }}">Back to my dashboard</a>{% endif %}</div>
+<div class="error-page">
+  <div class="code">403</div>
+  <h1>You can't open this page</h1>
+  <p class="muted" style="margin-top:.75rem">Your current role doesn't have permission to view it.</p>
+  {% if user.is_authenticated %}<a class="btn" href="{{ user.dashboard_url }}">Back to my dashboard</a>{% else %}<a class="btn" href="{% url 'accounts:login' %}">Log in</a>{% endif %}
+</div>
 {% endblock %}
