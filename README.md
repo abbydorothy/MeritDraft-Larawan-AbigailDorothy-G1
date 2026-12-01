@@ -36,6 +36,12 @@ python manage.py runserver
 ```
 Open http://127.0.0.1:8000/
 
+## Profile photo storage (optional)
+By default, photos are saved in the local `media/` folder. To store them in Supabase so they show on every computer:
+1. Supabase dashboard > **Storage** > create a **public** bucket (for example `profile-photos`).
+2. **Storage > S3 Connection** > create an access key; copy the region too.
+3. Fill the five `SUPABASE_*` values in `.env` (see `.env.example`) and restart the server.
+
 ## Tests
 `python manage.py test`  (needs a database user that can create a test database; with Supabase use a local Postgres instead)
 
