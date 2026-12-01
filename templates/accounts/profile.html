@@ -1,11 +1,14 @@
 {% extends "base.html" %}{% block title %}My Profile · MeritDraft{% endblock %}
 {% block content %}
 <div class="layout">{% include "accounts/_sidebar.html" %}
-<section class="card">
-  <h1>My Profile</h1>
-  {% if profile_user.profile_photo %}<img class="avatar" src="{{ profile_user.profile_photo.url }}" alt="Profile photo">
-  {% else %}<div class="avatar">{{ profile_user.username|slice:":1"|upper }}</div>{% endif %}
-  <table>
+<section>
+  <header class="page-head"><h1>My profile</h1></header>
+  <div class="profile-head">
+    {% if profile_user.profile_photo %}<img class="avatar-lg" src="{{ profile_user.profile_photo.url }}" alt="Profile photo">
+    {% else %}<div class="avatar-lg placeholder" aria-hidden="true">{{ profile_user.username|slice:":1"|upper }}</div>{% endif %}
+    <div><h2>{{ profile_user.get_full_name|default:profile_user.username }}</h2><p class="muted" style="margin:0">@{{ profile_user.username }} <span class="badge role">{{ profile_user.get_role_display }}</span></p></div>
+  </div>
+  <table class="kv">
     <tr><th>Username</th><td>{{ profile_user.username }}</td></tr>
     <tr><th>Full name</th><td>{{ profile_user.get_full_name|default:"—" }}</td></tr>
     <tr><th>Email</th><td>{{ profile_user.email }}</td></tr>
@@ -13,6 +16,6 @@
     <tr><th>Role</th><td>{{ profile_user.get_role_display }}</td></tr>
     <tr><th>Member since</th><td>{{ profile_user.date_joined|date:"F d, Y" }}</td></tr>
   </table>
-  <a class="btn" href="{% url 'accounts:profile_edit' %}">Edit profile</a>
+  <div class="form-actions" style="border-top:0;padding-top:0"><a class="btn" href="{% url 'accounts:profile_edit' %}">Edit profile</a></div>
 </section></div>
 {% endblock %}

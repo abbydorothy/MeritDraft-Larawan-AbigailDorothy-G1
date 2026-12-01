@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block topbar %}{% endblock %}
+{% block main %}
+<div class="auth">
+  <aside class="auth-aside">
+    <a class="brand" href="{% url 'accounts:login' %}">Merit<em>Draft</em></a>
+    <div class="quote-wrap">
+      <h2>See who really wrote the paper.</h2>
+      <p class="sample">Group work should <span class="diff-delete">reward the loudest voice</span> <span class="diff-insert">credit the words each author wrote</span> and a reviewer approved.</p>
+      <p class="sample-cap">Every change is compared word by word, then approved by a project Leader before it joins the official text.</p>
+    </div>
+    <ul class="aside-notes">
+      <li><span>Added words</span><strong>1 point each</strong></li>
+      <li><span>Revised words</span><strong>0.5 point each</strong></li>
+      <li><span>Leaderboards</span><strong>Per project</strong></li>
+    </ul>
+  </aside>
+  <main class="auth-main">
+    <div class="top">{% include "_theme_toggle.html" %}</div>
+    <div class="auth-form{% block form_width %}{% endblock %}">
+      {% for message in messages %}<div class="msg {{ message.tags }}">{{ message }}</div>{% endfor %}
+      {% block auth_content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}

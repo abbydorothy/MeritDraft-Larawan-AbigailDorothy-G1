@@ -1,12 +1,14 @@
-<aside class="card sidebar">
-  <a href="{{ user.dashboard_url }}">Dashboard</a>
+{% with v=request.resolver_match.view_name %}
+<nav class="rail" aria-label="Sections">
+  <a href="{{ user.dashboard_url }}"{% if 'dashboard' in v %} class="active" aria-current="page"{% endif %}>Dashboard</a>
   {% if user.role == 'student' %}
-    <a href="{% url 'projects:list' %}">My Projects</a>
-    <a href="{% url 'projects:create' %}">New Project</a>
-    <a href="{% url 'projects:my_changes' %}">My Submissions</a>
+    <a href="{% url 'projects:list' %}"{% if v == 'projects:list' or v == 'projects:detail' or v == 'projects:edit' or v == 'projects:delete' or v == 'projects:change_create' %} class="active"{% endif %}>My projects</a>
+    <a href="{% url 'projects:create' %}"{% if v == 'projects:create' %} class="active"{% endif %}>New project</a>
+    <a href="{% url 'projects:my_changes' %}"{% if v == 'projects:my_changes' or v == 'projects:change_detail' or v == 'projects:change_edit' %} class="active"{% endif %}>My submissions</a>
   {% else %}
-    <a href="{% url 'projects:list' %}">All Projects</a>
-    {% if user.is_staff %}<a href="{% url 'admin:index' %}">Django Admin</a>{% endif %}
+    <a href="{% url 'projects:list' %}"{% if v == 'projects:list' or v == 'projects:detail' or v == 'projects:change_detail' %} class="active"{% endif %}>All projects</a>
+    {% if user.is_staff %}<a href="{% url 'admin:index' %}">Django admin</a>{% endif %}
   {% endif %}
-  <a href="{% url 'accounts:profile' %}">My Profile</a>
-</aside>
+  <a class="gap{% if v == 'accounts:profile' or v == 'accounts:profile_edit' %} active{% endif %}" href="{% url 'accounts:profile' %}">My profile</a>
+</nav>
+{% endwith %}
