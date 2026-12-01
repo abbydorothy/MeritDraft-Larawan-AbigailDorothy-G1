@@ -132,3 +132,35 @@ class ProfileTests(TestCase):
             "first_name": "A", "last_name": "A", "email": "a@x.com", "contact_number": "", "role": "admin"})
         self.a.refresh_from_db()
         self.assertEqual(self.a.role, "student")
+
+
+class MediaStorageTests(TestCase):
+    ENV = {
+        "SUPABASE_PROJECT_REF": "abcd",
+        "SUPABASE_S3_REGION": "ap-southeast-1",
+        "SUPABASE_S3_ACCESS_KEY": "key",
+        "SUPABASE_S3_SECRET_KEY": "secret",
+        "SUPABASE_S3_BUCKET": "profile-photos",
+    }
+
+    def test_local_storage_when_supabase_not_configured(self):
+        from config.media_storage import build_storages
+
+        backend = build_storages({})["default"]["BACKEND"]
+        self.assertEqual(backend, "django.core.files.storage.FileSystemStorage")
+
+    def test_incomplete_supabase_settings_fall_back_to_local(self):
+        from config.media_storage import build_storages
+
+        env = {**self.ENV, "SUPABASE_S3_SECRET_KEY": ""}
+        self.assertEqual(build_storages(env)["default"]["BACKEND"], "django.core.files.storage.FileSystemStorage")
+
+    def test_supabase_storage_when_configured(self):
+        from config.media_storage import build_storages
+
+        default = build_storages(self.ENV)["default"]
+        self.assertEqual(default["BACKEND"], "storages.backends.s3.S3Storage")
+        self.assertEqual(default["OPTIONS"]["bucket_name"], "profile-photos")
+        self.assertEqual(
+            default["OPTIONS"]["custom_domain"], "abcd.supabase.co/storage/v1/object/public/profile-photos"
+        )
