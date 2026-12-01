@@ -8,8 +8,13 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-insecure-key-change-me")
-DEBUG = os.getenv("DEBUG", "True") == "True"
+# DEBUG is OFF unless .env explicitly turns it on, so a missing value can never expose debug pages.
+DEBUG = os.getenv("DEBUG", "False").strip().lower() in ("1", "true", "yes", "on")
+
+# The secret key must come from .env. Only in DEBUG mode is a throwaway development key allowed.
+SECRET_KEY = os.getenv("SECRET_KEY") or ("dev-only-insecure-key-change-me" if DEBUG else None)
+if not SECRET_KEY:
+    raise ImproperlyConfigured("Set SECRET_KEY in your .env file (see .env.example).")
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 
 INSTALLED_APPS = [
