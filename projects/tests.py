@@ -1,8 +1,11 @@
 from decimal import Decimal
 
+from unittest import mock
+
 from django.core.exceptions import PermissionDenied
-from django.test import TestCase
-from django.urls import reverse
+from django.db.models import ProtectedError
+from django.test import TestCase, override_settings
+from django.urls import path, reverse
 
 from accounts.models import User
 
@@ -304,3 +307,74 @@ class DashboardTests(Base):
         self.assertContains(self.client.get(reverse("projects:my_changes")), "Paper One")
         self.login("inst")
         self.assertEqual(self.client.get(reverse("projects:my_changes")).status_code, 403)
+
+
+# ------------------------------------------------------------ PD3 hardening tests
+def _boom(request):
+    raise RuntimeError("boom")
+
+
+urlpatterns = [path("boom/", _boom)]  # used only by the 500-page test below
+
+
+class ErrorPageTests(Base):
+    def test_unknown_project_id_shows_custom_404(self):
+        response = self.client.get(reverse("projects:detail", args=[999999]))
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "Page not found", status_code=404)
+
+    def test_unknown_change_id_shows_custom_404(self):
+        response = self.client.get(reverse("projects:change_detail", args=[999999]))
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "Page not found", status_code=404)
+
+    def test_unknown_url_shows_custom_404(self):
+        response = self.client.get("/this/page/does/not/exist/")
+        self.assertContains(response, "Page not found", status_code=404)
+
+    @override_settings(ROOT_URLCONF="projects.tests")
+    def test_server_error_shows_custom_500(self):
+        self.client.raise_request_exception = False
+        response = self.client.get("/boom/")
+        self.assertContains(response, "Something went wrong", status_code=500)
+        self.assertNotContains(response, "RuntimeError", status_code=500)
+
+
+class HardeningTests(Base):
+    def test_instructor_dashboard_shows_project_data(self):
+        self.login("inst")
+        response = self.client.get(self.inst.dashboard_url)
+        self.assertContains(response, "Paper One")
+        self.assertEqual(response.context["projects"].count(), 1)
+
+    def test_delete_actions_reject_get_requests(self):
+        change = self.submit("mem", BASE + " and a new ending")
+        response = self.client.get(reverse("projects:change_delete", args=[change.pk]))
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(ChangeSubmission.objects.filter(pk=change.pk).exists())
+        self.login("lead")
+        self.client.get(reverse("projects:delete", args=[self.p.pk]))  # only shows the confirmation page
+        self.assertTrue(Project.objects.filter(pk=self.p.pk).exists())
+
+    def test_submitting_a_change_redirects_to_prevent_double_post(self):
+        self.login("mem")
+        response = self.client.post(
+            reverse("projects:change_create", args=[self.p.pk]), {"proposed_text": BASE + " extra words here", "tag": "addition"}
+        )
+        self.assertEqual(response.status_code, 302)
+
+    def test_removing_a_member_rolls_back_if_a_step_fails(self):
+        change = self.submit("mem", BASE + " and a new ending")
+        membership = ProjectMembership.objects.get(project=self.p, user=self.mem)
+        self.login("lead")
+        self.client.raise_request_exception = False
+        with mock.patch.object(ProjectMembership, "delete", side_effect=RuntimeError("fail")):
+            response = self.client.post(reverse("projects:member_remove", args=[self.p.pk, membership.pk]))
+        self.assertEqual(response.status_code, 500)
+        self.assertTrue(ChangeSubmission.objects.filter(pk=change.pk).exists())  # pending change was not lost
+        self.assertTrue(ProjectMembership.objects.filter(pk=membership.pk).exists())
+
+    def test_user_with_submissions_cannot_be_deleted(self):
+        self.submit("mem", BASE + " and a new ending")
+        with self.assertRaises(ProtectedError):
+            self.mem.delete()
