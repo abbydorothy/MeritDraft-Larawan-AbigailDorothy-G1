@@ -89,7 +89,7 @@ class ChangeSubmission(models.Model):
         REJECTED = "rejected", "Rejected"
 
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="changes")
-    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="submissions")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="submissions")
     base_text = models.TextField(help_text="Official text at the time of submission (used for the diff).")
     proposed_text = models.TextField("your edited version")
     tag = models.CharField(max_length=10, choices=Tag.choices)
