@@ -5,6 +5,8 @@ import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+from .media_storage import build_storages
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
@@ -89,5 +91,7 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Profile photos: Supabase Storage when configured in .env, local media/ folder otherwise (see config/media_storage.py).
+STORAGES = build_storages(os.environ)
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

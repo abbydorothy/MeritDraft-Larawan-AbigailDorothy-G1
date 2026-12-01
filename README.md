@@ -36,8 +36,26 @@ python manage.py runserver
 ```
 Open http://127.0.0.1:8000/
 
+## Profile photo storage (optional)
+By default, photos are saved in the local `media/` folder. To store them in Supabase so they show on every computer:
+1. Supabase dashboard > **Storage** > create a **public** bucket (for example `profile-photos`).
+2. **Storage > S3 Connection** > create an access key; copy the region too.
+3. Fill the five `SUPABASE_*` values in `.env` (see `.env.example`) and restart the server.
+
 ## Tests
-`python manage.py test`  (needs a database user that can create a test database; with Supabase use a local Postgres instead)
+Run all tests (60 tests; the output should end with `OK`):
+```bash
+python manage.py test
+```
+Run only one app or one test class:
+```bash
+python manage.py test projects
+python manage.py test accounts
+python manage.py test projects.tests.ErrorPageTests
+```
+The test runner creates a temporary test database, so it needs a database user that can create databases. With Supabase, point `DATABASE_URL` at a local PostgreSQL while running the tests.
+
+Test files: `projects/tests.py` (core feature: access control, validation, error pages, data integrity) and `accounts/tests.py` (registration, login, roles, profile, photo storage).
 
 ## Git workflow
-`main` (stable) ← `develop` (integration) ← `feature/<name>` branches, merged through Pull Requests.
+`main` (stable) ← `develop` (integration) ← work branches (`feature/<name>`, `fix/<issue>`, `hardening/<area>`, `test/<area>`), merged through Pull Requests.

@@ -142,14 +142,18 @@ def member_add(request, pk):
 def member_remove(request, pk, member_id):
     project, membership = _get_project(request.user, pk)
     _require_leader(membership)
-    target = get_object_or_404(ProjectMembership, pk=member_id, project=project)
-    if target.is_leader and _leader_count(project) == 1:
-        messages.error(request, "A project must keep at least one Leader. Promote someone else first.")
-        return redirect(project)
-    # Their unreviewed changes go away with them; approved history and points stay.
-    ChangeSubmission.objects.filter(project=project, author=target.user, status=Status.PENDING).delete()
-    username = target.user.username
-    target.delete()
+    # One transaction: lock the project so two Leaders cannot remove each other at the same time,
+    # and so the pending changes and the membership are deleted together or not at all.
+    with transaction.atomic():
+        Project.objects.select_for_update().get(pk=project.pk)
+        target = get_object_or_404(ProjectMembership, pk=member_id, project=project)
+        if target.is_leader and _leader_count(project) == 1:
+            messages.error(request, "A project must keep at least one Leader. Promote someone else first.")
+            return redirect(project)
+        # Their unreviewed changes go away with them; approved history and points stay.
+        ChangeSubmission.objects.filter(project=project, author=target.user, status=Status.PENDING).delete()
+        username = target.user.username
+        target.delete()
     messages.success(request, f"{username} was removed from the project.")
     if target.user_id == request.user.id:
         return redirect("projects:list")
@@ -161,15 +165,17 @@ def member_remove(request, pk, member_id):
 def member_role(request, pk, member_id):
     project, membership = _get_project(request.user, pk)
     _require_leader(membership)
-    target = get_object_or_404(ProjectMembership, pk=member_id, project=project)
-    if target.is_leader:
-        if _leader_count(project) == 1:
-            messages.error(request, "A project must keep at least one Leader. Promote someone else first.")
-            return redirect(project)
-        target.role = Role.MEMBER
-    else:
-        target.role = Role.LEADER
-    target.save(update_fields=["role"])
+    with transaction.atomic():
+        Project.objects.select_for_update().get(pk=project.pk)
+        target = get_object_or_404(ProjectMembership, pk=member_id, project=project)
+        if target.is_leader:
+            if _leader_count(project) == 1:
+                messages.error(request, "A project must keep at least one Leader. Promote someone else first.")
+                return redirect(project)
+            target.role = Role.MEMBER
+        else:
+            target.role = Role.LEADER
+        target.save(update_fields=["role"])
     messages.success(request, f"{target.user.username} is now a {target.get_role_display()}.")
     return redirect(project)
 
