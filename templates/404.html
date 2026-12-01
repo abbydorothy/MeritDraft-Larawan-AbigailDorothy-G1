@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Page not found · MeritDraft{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="code">404</div>
+  <h1>Page not found</h1>
+  <p class="muted" style="margin-top:.75rem">The page you are looking for does not exist, or the project or change was removed.</p>
+  {% if user.is_authenticated %}<a class="btn" href="{{ user.dashboard_url }}">Back to my dashboard</a>{% else %}<a class="btn" href="{% url 'accounts:login' %}">Log in</a>{% endif %}
+</div>
+{% endblock %}
