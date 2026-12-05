@@ -2,7 +2,7 @@ from django import forms
 
 from accounts.models import User
 
-from .diffing import compare
+from .diffing import MAX_WORDS, compare, word_count
 from .models import ChangeSubmission, Project, ProjectMembership
 
 
@@ -22,7 +22,7 @@ class ProjectForm(forms.ModelForm):
             # The official text can only change through approved changes.
             del self.fields["current_text"]
         else:
-            self.fields["current_text"].help_text = "Paste the starting version of your paper (at least 5 words)."
+            self.fields["current_text"].help_text = f"Paste the starting version of your paper (5 to {MAX_WORDS:,} words)."
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -32,8 +32,11 @@ class ProjectForm(forms.ModelForm):
 
     def clean_current_text(self):
         text = self.cleaned_data["current_text"]
-        if len(text.split()) < 5:
+        words = word_count(text)
+        if words < 5:
             raise forms.ValidationError("The baseline text must contain at least 5 words.")
+        if words > MAX_WORDS:
+            raise forms.ValidationError(f"The baseline text is too long ({words:,} words). The limit is {MAX_WORDS:,} words.")
         return text
 
 
@@ -69,6 +72,14 @@ class ChangeForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.project = project
         self.fields["tag"].choices = [("", "Choose a tag...")] + list(ChangeSubmission.Tag.choices)
+        self.fields["proposed_text"].help_text = f"Up to {MAX_WORDS:,} words."
+
+    def clean_proposed_text(self):
+        text = self.cleaned_data["proposed_text"]
+        words = word_count(text)
+        if words > MAX_WORDS:
+            raise forms.ValidationError(f"Your version is too long ({words:,} words). The limit is {MAX_WORDS:,} words.")
+        return text
 
     def clean(self):
         cleaned = super().clean()

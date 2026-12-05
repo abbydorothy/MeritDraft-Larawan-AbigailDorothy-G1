@@ -13,6 +13,15 @@ POINTS_PER_WORD = {ADDITION: Decimal("1"), REVISION: Decimal("0.5")}
 MAX_BONUS = Decimal("10")
 
 
+# Longest text (in words) a project may hold. The diff must render in under 10 seconds (charter objective 1);
+# on repetitive text the comparison time grows quickly past this size, so the limit keeps that promise.
+MAX_WORDS = 5000
+
+
+def word_count(text):
+    return len((text or "").split())
+
+
 def compare(old_text, new_text):
     """Compare two texts word by word.
 
