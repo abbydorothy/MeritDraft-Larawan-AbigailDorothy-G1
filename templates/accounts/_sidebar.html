@@ -6,8 +6,7 @@
     <a href="{% url 'projects:create' %}"{% if v == 'projects:create' %} class="active"{% endif %}>New project</a>
     <a href="{% url 'projects:my_changes' %}"{% if v == 'projects:my_changes' or v == 'projects:change_detail' or v == 'projects:change_edit' %} class="active"{% endif %}>My submissions</a>
   {% else %}
-    <a href="{% url 'projects:list' %}"{% if v == 'projects:list' or v == 'projects:detail' or v == 'projects:change_detail' %} class="active"{% endif %}>{% if user.role == 'admin' %}All projects{% else %}Class projects{% endif %}</a>
-    <a href="{% url 'projects:class_list' %}"{% if v == 'projects:class_list' %} class="active"{% endif %}>My classes</a>
+    <a href="{% url 'projects:list' %}"{% if v == 'projects:list' or v == 'projects:detail' or v == 'projects:change_detail' %} class="active"{% endif %}>All projects</a>
     {% if user.is_staff %}<a href="{% url 'admin:index' %}">Django admin</a>{% endif %}
   {% endif %}
   <a class="gap{% if v == 'accounts:profile' or v == 'accounts:profile_edit' %} active{% endif %}" href="{% url 'accounts:profile' %}">My profile</a>

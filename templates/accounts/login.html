@@ -8,6 +8,5 @@
     <input type="hidden" name="next" value="{{ next }}">
     <button class="btn" type="submit">Log in</button>
   </form>
-  <p class="switch"><a href="{% url 'accounts:password_reset' %}">Forgot your password?</a></p>
   <p class="switch">New to MeritDraft? <a href="{% url 'accounts:register' %}">Create an account</a></p>
 {% endblock %}

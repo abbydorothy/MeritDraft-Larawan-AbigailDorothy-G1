@@ -1,19 +1,11 @@
 from django.contrib import admin
 
-from .models import ChangeSubmission, ClassSection, Project, ProjectMembership
-
-
-@admin.register(ClassSection)
-class ClassSectionAdmin(admin.ModelAdmin):
-    list_display = ("name", "code", "instructor", "created_at")
-    readonly_fields = ("code",)
-    search_fields = ("name", "code")
+from .models import ChangeSubmission, Project, ProjectMembership
 
 
 @admin.register(Project)
 class ProjectAdmin(admin.ModelAdmin):
-    list_display = ("name", "section", "created_by", "created_at")
-    list_filter = ("section",)
+    list_display = ("name", "created_by", "created_at")
 
 
 @admin.register(ProjectMembership)
@@ -24,5 +16,5 @@ class ProjectMembershipAdmin(admin.ModelAdmin):
 
 @admin.register(ChangeSubmission)
 class ChangeSubmissionAdmin(admin.ModelAdmin):
-    list_display = ("id", "project", "author", "tag", "status", "points", "bonus_points", "created_at")
+    list_display = ("id", "project", "author", "tag", "status", "points", "created_at")
     list_filter = ("status", "tag")

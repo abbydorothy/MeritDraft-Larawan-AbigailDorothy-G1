@@ -4,22 +4,21 @@
 <section>
   <header class="page-head">
     <h1>Welcome, {{ user.display_name }}</h1>
-    <p class="lede">A read-only, auditable view of who contributed what in the group projects of your classes.</p>
+    <p class="lede">A read-only, auditable view of who contributed what in each group project.</p>
   </header>
   <div class="ledger">
-    <div><div class="figure">{{ class_count }}</div><div class="label">Classes</div></div>
     <div><div class="figure">{{ projects|length }}</div><div class="label">Projects</div></div>
     <div><div class="figure">{{ approved_total }}</div><div class="label">Approved changes</div></div>
     <div><div class="figure">{{ pending_total }}</div><div class="label">Pending changes</div></div>
   </div>
   <div class="section">
-    <h2 style="margin-bottom:1rem">Projects in your classes</h2>
+    <h2 style="margin-bottom:1rem">All projects</h2>
     {% if projects %}<div class="table-wrap"><table>
-      <thead><tr><th>Project</th><th>Class</th><th>Members</th><th>Approved</th><th>Pending</th><th>Rejected</th></tr></thead>
+      <thead><tr><th>Project</th><th>Members</th><th>Approved</th><th>Pending</th><th>Rejected</th></tr></thead>
       <tbody>
       {% for p in projects %}<tr><td><a href="{{ p.get_absolute_url }}">{{ p.name }}</a></td>
-        <td>{{ p.section.name }}</td><td class="num">{{ p.member_count }}</td><td class="num">{{ p.approved_count }}</td><td class="num">{{ p.pending_count }}</td><td class="num">{{ p.rejected_count }}</td></tr>{% endfor %}
-      </tbody></table></div>{% else %}<p class="empty">No projects yet. <a href="{% url 'projects:class_list' %}">Create a class</a> and share its code with your students.</p>{% endif %}
+        <td class="num">{{ p.member_count }}</td><td class="num">{{ p.approved_count }}</td><td class="num">{{ p.pending_count }}</td><td class="num">{{ p.rejected_count }}</td></tr>{% endfor %}
+      </tbody></table></div>{% else %}<p class="empty">No projects yet.</p>{% endif %}
   </div>
 </section></div>
 {% endblock %}

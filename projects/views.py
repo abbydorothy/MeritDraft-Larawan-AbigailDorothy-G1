@@ -1,5 +1,3 @@
-from decimal import Decimal, InvalidOperation
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -12,8 +10,8 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import role_required
 from accounts.models import User
 
-from .diffing import MAX_BONUS, calculate_points, compare
-from .forms import AddMemberForm, ChangeForm, ClassSectionForm, ProjectForm
+from .diffing import calculate_points, compare
+from .forms import AddMemberForm, ChangeForm, ProjectForm
 from .models import ChangeSubmission, Project, ProjectMembership
 
 Role = ProjectMembership.Role
@@ -22,11 +20,10 @@ Status = ChangeSubmission.Status
 
 # ---------------------------------------------------------------- helpers
 def _get_project(user, pk):
-    """Return (project, membership). Non-members get 403 unless they are an admin, or the instructor of the
-    project's class (read-only)."""
-    project = get_object_or_404(Project.objects.select_related("section"), pk=pk)
+    """Return (project, membership). Non-members get 403 unless they are an instructor/admin (read-only)."""
+    project = get_object_or_404(Project, pk=pk)
     membership = ProjectMembership.objects.filter(project=project, user=user).first()
-    if membership is None and not user.can_view_project(project):
+    if membership is None and not user.can_view_all_projects:
         raise PermissionDenied
     return project, membership
 
@@ -46,56 +43,16 @@ def _leader_count(project):
     return ProjectMembership.objects.filter(project=project, role=Role.LEADER).count()
 
 
-def _parse_bonus(raw):
-    """Turn the reviewer's bonus input into a Decimal. Returns (bonus, error_message).
-    Blank means no bonus. The bonus must be a number from 0 to MAX_BONUS with at most one decimal place."""
-    raw = (raw or "").strip()
-    if not raw:
-        return Decimal("0"), None
-    try:
-        bonus = Decimal(raw)
-    except InvalidOperation:
-        return None, "The bonus must be a number."
-    if not bonus.is_finite():
-        return None, "The bonus must be a number."
-    if bonus < 0 or bonus > MAX_BONUS:
-        return None, f"The bonus must be between 0 and {MAX_BONUS:f} points."
-    if bonus != bonus.quantize(Decimal("0.1")):
-        return None, "The bonus can have at most one decimal place."
-    return bonus, None
-
-
 # ---------------------------------------------------------------- projects
-def _visible_projects(user):
-    """The projects this user may open: admins all; an approved instructor those in their classes; others their own."""
-    if user.can_view_all_projects:
-        return Project.objects.all()
-    if user.role == User.Role.INSTRUCTOR and not user.is_pending_approval:
-        return Project.objects.filter(section__instructor=user)
-    mine = ProjectMembership.objects.filter(user=user).values("project_id")
-    return Project.objects.filter(pk__in=mine)
-
-
-# ---------------------------------------------------------------- classes
-@role_required(User.Role.INSTRUCTOR, User.Role.ADMIN)
-def class_list(request):
-    form = ClassSectionForm(request.POST or None, instructor=request.user)
-    if request.method == "POST":
-        if form.is_valid():
-            section = form.save(commit=False)
-            section.instructor = request.user
-            section.save()
-            messages.success(request, f'Class "{section.name}" created. Share the code {section.code} with your students.')
-            return redirect("projects:class_list")
-        messages.error(request, "Could not create the class. Please fix the errors below.")
-    sections = request.user.class_sections.annotate(project_count=Count("projects"))
-    return render(request, "projects/class_list.html", {"form": form, "sections": sections})
-
-
 @login_required
 def project_list(request):
     user = request.user
-    projects = _visible_projects(user).select_related("section").annotate(
+    if user.can_view_all_projects:
+        projects = Project.objects.all()
+    else:
+        mine = ProjectMembership.objects.filter(user=user).values("project_id")
+        projects = Project.objects.filter(pk__in=mine)
+    projects = projects.annotate(
         member_count=Count("memberships", distinct=True),
         pending_count=Count("changes", filter=Q(changes__status=Status.PENDING), distinct=True),
     ).order_by("-created_at")
@@ -255,7 +212,6 @@ def change_detail(request, pk):
         "added": result["added"],
         "removed": result["removed"],
         "preview_points": calculate_points(change.tag, result["added"]),
-        "max_bonus": MAX_BONUS,
         "can_review": change.is_pending and is_leader and not is_author,
         "needs_other_leader": change.is_pending and is_leader and is_author,
         "can_edit": change.is_pending and is_author and membership is not None,
@@ -316,15 +272,6 @@ def change_review(request, pk):
     if decision == "reject" and not note:
         messages.error(request, "Please give a reason when rejecting a change.")
         return redirect(change)
-    bonus = Decimal("0")
-    if decision == "approve":  # a bonus only applies when the change is approved
-        bonus, error = _parse_bonus(request.POST.get("bonus"))
-        if error:
-            messages.error(request, error)
-            return redirect(change)
-        if bonus > 0 and not note:
-            messages.error(request, "Please explain the bonus in the review note.")
-            return redirect(change)
 
     with transaction.atomic():
         project = Project.objects.select_for_update().get(pk=change.project_id)
@@ -341,8 +288,7 @@ def change_review(request, pk):
                 )
                 return redirect(change)
             result = compare(change.base_text, change.proposed_text)
-            change.bonus_points = bonus
-            change.points = calculate_points(change.tag, result["added"]) + bonus
+            change.points = calculate_points(change.tag, result["added"])
             change.status = Status.APPROVED
             project.current_text = change.proposed_text
             project.save(update_fields=["current_text", "updated_at"])
@@ -352,10 +298,7 @@ def change_review(request, pk):
         change.save()
 
     if change.status == Status.APPROVED:
-        bonus_note = f" (including a {change.bonus_points} point bonus)" if change.bonus_points else ""
-        messages.success(
-            request, f"Change approved and merged. {change.author.username} earned {change.points} points{bonus_note}."
-        )
+        messages.success(request, f"Change approved and merged. {change.author.username} earned {change.points} points.")
     else:
         messages.success(request, "Change rejected.")
     return redirect(change)

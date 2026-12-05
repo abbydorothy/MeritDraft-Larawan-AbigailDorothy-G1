@@ -18,13 +18,7 @@ def register_view(request):
         form = RegistrationForm(request.POST)
         if form.is_valid():
             user = form.save()
-            if user.is_pending_approval:
-                messages.success(
-                    request,
-                    f"Account created for {user.username}. An admin must approve your instructor account before you can log in.",
-                )
-            else:
-                messages.success(request, f"Account created for {user.username}. You can now log in.")
+            messages.success(request, f"Account created for {user.username}. You can now log in.")
             return redirect("accounts:login")
         messages.error(request, "Registration failed. Please fix the errors below.")
     else:
@@ -42,9 +36,7 @@ class MeritLoginView(LoginView):
         return super().form_valid(form)
 
     def form_invalid(self, form):
-        codes = [error.code for error in form.non_field_errors().as_data()]
-        if "pending_approval" not in codes:  # that case already explains itself on the form
-            messages.error(self.request, "Login failed. Check your credentials.")
+        messages.error(self.request, "Login failed. Check your credentials.")
         return super().form_invalid(form)
 
     def get_success_url(self):
@@ -88,25 +80,17 @@ def student_dashboard(request):
 
 @role_required(User.Role.INSTRUCTOR)
 def instructor_dashboard(request):
-    """Only the projects (and changes) that belong to this instructor's own classes."""
     S = ChangeSubmission.Status
-    projects = (
-        Project.objects.filter(section__instructor=request.user)
-        .select_related("section")
-        .annotate(
-            member_count=Count("memberships", distinct=True),
-            approved_count=Count("changes", filter=Q(changes__status=S.APPROVED), distinct=True),
-            pending_count=Count("changes", filter=Q(changes__status=S.PENDING), distinct=True),
-            rejected_count=Count("changes", filter=Q(changes__status=S.REJECTED), distinct=True),
-        )
-        .order_by("name")
-    )
-    changes = ChangeSubmission.objects.filter(project__section__instructor=request.user)
+    projects = Project.objects.annotate(
+        member_count=Count("memberships", distinct=True),
+        approved_count=Count("changes", filter=Q(changes__status=S.APPROVED), distinct=True),
+        pending_count=Count("changes", filter=Q(changes__status=S.PENDING), distinct=True),
+        rejected_count=Count("changes", filter=Q(changes__status=S.REJECTED), distinct=True),
+    ).order_by("name")
     context = {
         "projects": projects,
-        "class_count": request.user.class_sections.count(),
-        "approved_total": changes.filter(status=S.APPROVED).count(),
-        "pending_total": changes.filter(status=S.PENDING).count(),
+        "approved_total": ChangeSubmission.objects.filter(status=S.APPROVED).count(),
+        "pending_total": ChangeSubmission.objects.filter(status=S.PENDING).count(),
     }
     return render(request, "accounts/dashboard_instructor.html", context)
 
@@ -116,7 +100,6 @@ def admin_dashboard(request):
     counts = {
         "students": User.objects.filter(role=User.Role.STUDENT).count(),
         "instructors": User.objects.filter(role=User.Role.INSTRUCTOR).count(),
-        "pending_instructors": User.objects.filter(role=User.Role.INSTRUCTOR, is_approved=False).count(),
         "admins": User.objects.filter(role=User.Role.ADMIN).count(),
         "total": User.objects.count(),
         "projects": Project.objects.count(),
