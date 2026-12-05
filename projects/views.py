@@ -13,7 +13,7 @@ from accounts.decorators import role_required
 from accounts.models import User
 
 from .diffing import MAX_BONUS, calculate_points, compare
-from .forms import AddMemberForm, ChangeForm, ProjectForm
+from .forms import AddMemberForm, ChangeForm, ClassSectionForm, ProjectForm
 from .models import ChangeSubmission, Project, ProjectMembership
 
 Role = ProjectMembership.Role
@@ -22,10 +22,11 @@ Status = ChangeSubmission.Status
 
 # ---------------------------------------------------------------- helpers
 def _get_project(user, pk):
-    """Return (project, membership). Non-members get 403 unless they are an instructor/admin (read-only)."""
-    project = get_object_or_404(Project, pk=pk)
+    """Return (project, membership). Non-members get 403 unless they are an admin, or the instructor of the
+    project's class (read-only)."""
+    project = get_object_or_404(Project.objects.select_related("section"), pk=pk)
     membership = ProjectMembership.objects.filter(project=project, user=user).first()
-    if membership is None and not user.can_view_all_projects:
+    if membership is None and not user.can_view_project(project):
         raise PermissionDenied
     return project, membership
 
@@ -65,15 +66,36 @@ def _parse_bonus(raw):
 
 
 # ---------------------------------------------------------------- projects
+def _visible_projects(user):
+    """The projects this user may open: admins all; an approved instructor those in their classes; others their own."""
+    if user.can_view_all_projects:
+        return Project.objects.all()
+    if user.role == User.Role.INSTRUCTOR and not user.is_pending_approval:
+        return Project.objects.filter(section__instructor=user)
+    mine = ProjectMembership.objects.filter(user=user).values("project_id")
+    return Project.objects.filter(pk__in=mine)
+
+
+# ---------------------------------------------------------------- classes
+@role_required(User.Role.INSTRUCTOR, User.Role.ADMIN)
+def class_list(request):
+    form = ClassSectionForm(request.POST or None, instructor=request.user)
+    if request.method == "POST":
+        if form.is_valid():
+            section = form.save(commit=False)
+            section.instructor = request.user
+            section.save()
+            messages.success(request, f'Class "{section.name}" created. Share the code {section.code} with your students.')
+            return redirect("projects:class_list")
+        messages.error(request, "Could not create the class. Please fix the errors below.")
+    sections = request.user.class_sections.annotate(project_count=Count("projects"))
+    return render(request, "projects/class_list.html", {"form": form, "sections": sections})
+
+
 @login_required
 def project_list(request):
     user = request.user
-    if user.can_view_all_projects:
-        projects = Project.objects.all()
-    else:
-        mine = ProjectMembership.objects.filter(user=user).values("project_id")
-        projects = Project.objects.filter(pk__in=mine)
-    projects = projects.annotate(
+    projects = _visible_projects(user).select_related("section").annotate(
         member_count=Count("memberships", distinct=True),
         pending_count=Count("changes", filter=Q(changes__status=Status.PENDING), distinct=True),
     ).order_by("-created_at")

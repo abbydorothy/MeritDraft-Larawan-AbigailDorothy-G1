@@ -50,10 +50,17 @@ class User(AbstractUser):
 
     @property
     def can_view_all_projects(self):
-        """Approved instructors and admins get a read-only view of every project."""
-        if self.is_pending_approval:
-            return False
-        return self.role in (self.Role.INSTRUCTOR, self.Role.ADMIN)
+        """Only admins see every project. Instructors are limited to their own classes (see can_view_project)."""
+        return self.role == self.Role.ADMIN
+
+    def can_view_project(self, project):
+        """Read-only access for non-members: admins see everything; an approved instructor sees only the
+        projects that belong to one of their own classes."""
+        if self.can_view_all_projects:
+            return True
+        if self.role == self.Role.INSTRUCTOR and not self.is_pending_approval:
+            return project.section_id is not None and project.section.instructor_id == self.pk
+        return False
 
     @property
     def display_name(self):

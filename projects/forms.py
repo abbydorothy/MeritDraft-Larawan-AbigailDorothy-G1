@@ -1,12 +1,39 @@
+import re
+
 from django import forms
 
 from accounts.models import User
 
 from .diffing import MAX_WORDS, compare, word_count
-from .models import ChangeSubmission, Project, ProjectMembership
+from .models import ChangeSubmission, ClassSection, Project, ProjectMembership
+
+
+class ClassSectionForm(forms.ModelForm):
+    class Meta:
+        model = ClassSection
+        fields = ("name",)
+        labels = {"name": "Class name"}
+        help_texts = {"name": "For example: IT317 - G1"}
+
+    def __init__(self, *args, instructor, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instructor = instructor
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data["name"].split())
+        if len(name) < 3:
+            raise forms.ValidationError("Class name must be at least 3 characters.")
+        if ClassSection.objects.filter(instructor=self.instructor, name__iexact=name).exists():
+            raise forms.ValidationError("You already have a class with this name.")
+        return name
 
 
 class ProjectForm(forms.ModelForm):
+    class_code = forms.CharField(
+        max_length=20, label="Class code", help_text="Ask your instructor for the code of your class."
+    )
+    field_order = ("class_code", "name", "description", "current_text")
+
     class Meta:
         model = Project
         fields = ("name", "description", "current_text")
@@ -18,9 +45,11 @@ class ProjectForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.section = None
         if self.instance.pk:
-            # The official text can only change through approved changes.
+            # The official text can only change through approved changes, and a project keeps its class.
             del self.fields["current_text"]
+            del self.fields["class_code"]
         else:
             self.fields["current_text"].help_text = f"Paste the starting version of your paper (5 to {MAX_WORDS:,} words)."
 
@@ -29,6 +58,18 @@ class ProjectForm(forms.ModelForm):
         if len(name) < 3:
             raise forms.ValidationError("Project name must be at least 3 characters.")
         return name
+
+    def clean_class_code(self):
+        code = re.sub(r"[\s-]", "", self.cleaned_data["class_code"]).upper()
+        self.section = ClassSection.objects.filter(code=code).first()
+        if self.section is None:
+            raise forms.ValidationError("No class matches that code. Check it with your instructor.")
+        return code
+
+    def save(self, commit=True):
+        if self.section is not None:  # only set while creating a project
+            self.instance.section = self.section
+        return super().save(commit=commit)
 
     def clean_current_text(self):
         text = self.cleaned_data["current_text"]

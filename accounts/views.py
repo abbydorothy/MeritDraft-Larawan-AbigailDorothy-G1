@@ -88,17 +88,25 @@ def student_dashboard(request):
 
 @role_required(User.Role.INSTRUCTOR)
 def instructor_dashboard(request):
+    """Only the projects (and changes) that belong to this instructor's own classes."""
     S = ChangeSubmission.Status
-    projects = Project.objects.annotate(
-        member_count=Count("memberships", distinct=True),
-        approved_count=Count("changes", filter=Q(changes__status=S.APPROVED), distinct=True),
-        pending_count=Count("changes", filter=Q(changes__status=S.PENDING), distinct=True),
-        rejected_count=Count("changes", filter=Q(changes__status=S.REJECTED), distinct=True),
-    ).order_by("name")
+    projects = (
+        Project.objects.filter(section__instructor=request.user)
+        .select_related("section")
+        .annotate(
+            member_count=Count("memberships", distinct=True),
+            approved_count=Count("changes", filter=Q(changes__status=S.APPROVED), distinct=True),
+            pending_count=Count("changes", filter=Q(changes__status=S.PENDING), distinct=True),
+            rejected_count=Count("changes", filter=Q(changes__status=S.REJECTED), distinct=True),
+        )
+        .order_by("name")
+    )
+    changes = ChangeSubmission.objects.filter(project__section__instructor=request.user)
     context = {
         "projects": projects,
-        "approved_total": ChangeSubmission.objects.filter(status=S.APPROVED).count(),
-        "pending_total": ChangeSubmission.objects.filter(status=S.PENDING).count(),
+        "class_count": request.user.class_sections.count(),
+        "approved_total": changes.filter(status=S.APPROVED).count(),
+        "pending_total": changes.filter(status=S.PENDING).count(),
     }
     return render(request, "accounts/dashboard_instructor.html", context)
 
