@@ -45,7 +45,7 @@ By default, photos are saved in the local `media/` folder. To store them in Supa
 3. Fill the five `SUPABASE_*` values in `.env` (see `.env.example`) and restart the server.
 
 ## Tests
-Run all tests (78 tests; the output should end with `OK`):
+Run all tests (91 tests; the output should end with `OK`):
 ```bash
 python manage.py test
 ```
@@ -57,7 +57,7 @@ python manage.py test projects.tests.ErrorPageTests
 ```
 The test runner creates a temporary test database, so it needs a database user that can create databases. With Supabase, point `DATABASE_URL` at a local PostgreSQL while running the tests.
 
-Test files: `projects/tests.py` (core feature: access control, validation, error pages, data integrity) and `accounts/tests.py` (registration, login, roles, profile, photo storage).
+Test files: `projects/tests.py` (core feature: access control, validation, error pages, data integrity), `projects/test_success_criteria.py` (one test class per measurable success criterion in the Project Charter: diff speed and tags, zero incorrect merges, points accuracy, leaderboard speed) and `accounts/tests.py` (registration, login, roles, profile, photo storage).
 
 ## Git workflow
 `main` (stable) ← `develop` (integration) ← work branches (`feature/<name>`, `fix/<issue>`, `hardening/<area>`, `test/<area>`), merged through Pull Requests.
