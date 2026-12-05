@@ -20,8 +20,10 @@ MeritDraft ties every unit of recognized contribution to an actual, reviewer-app
 | Account role | How created | Can do |
 |---|---|---|
 | Student | Register form | Create projects, take part in projects (per-project role: Leader or Member) |
-| Instructor | Register form | Read-only view of all projects, changes and points |
+| Instructor | Register form, then an admin must approve the account before it can log in | Read-only view of all projects, changes and points |
 | Admin | Only an existing admin, via the Django admin panel | Everything above + user management |
+
+To approve an instructor: log in as an admin, open the admin dashboard (it lists the accounts waiting), go to the Django admin **Users** list, tick the instructor accounts and choose **Approve selected instructor accounts** (or untick *Approved* on a single user to revoke access). Instructors who registered before this rule existed stay approved.
 
 To make someone an admin: log in to `/admin/` as an admin, open the user, set **Role = Admin**, save. (Only admins can edit roles there.)
 To demote an admin: set the role to Student/Instructor **and** untick *Superuser status* and *Staff status*.
@@ -45,7 +47,7 @@ By default, photos are saved in the local `media/` folder. To store them in Supa
 3. Fill the five `SUPABASE_*` values in `.env` (see `.env.example`) and restart the server.
 
 ## Tests
-Run all tests (91 tests; the output should end with `OK`):
+Run all tests (102 tests; the output should end with `OK`):
 ```bash
 python manage.py test
 ```

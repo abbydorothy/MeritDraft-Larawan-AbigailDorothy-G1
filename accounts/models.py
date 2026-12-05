@@ -17,6 +17,12 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.STUDENT)
     contact_number = models.CharField(max_length=20, blank=True)
     profile_photo = models.ImageField(upload_to="profile_photos/", blank=True, null=True)
+    is_approved = models.BooleanField(
+        "approved",
+        default=True,
+        help_text="Instructor accounts start unapproved and cannot log in until an admin approves them. "
+        "Students and admins are always approved.",
+    )
 
     def save(self, *args, **kwargs):
         self.email = (self.email or "").strip().lower()
@@ -38,8 +44,15 @@ class User(AbstractUser):
         return self.role == self.Role.STUDENT
 
     @property
+    def is_pending_approval(self):
+        """An instructor whose account an admin has not approved yet."""
+        return self.role == self.Role.INSTRUCTOR and not self.is_approved
+
+    @property
     def can_view_all_projects(self):
-        """Instructors and admins get a read-only view of every project."""
+        """Approved instructors and admins get a read-only view of every project."""
+        if self.is_pending_approval:
+            return False
         return self.role in (self.Role.INSTRUCTOR, self.Role.ADMIN)
 
     @property

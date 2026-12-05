@@ -18,7 +18,13 @@ def register_view(request):
         form = RegistrationForm(request.POST)
         if form.is_valid():
             user = form.save()
-            messages.success(request, f"Account created for {user.username}. You can now log in.")
+            if user.is_pending_approval:
+                messages.success(
+                    request,
+                    f"Account created for {user.username}. An admin must approve your instructor account before you can log in.",
+                )
+            else:
+                messages.success(request, f"Account created for {user.username}. You can now log in.")
             return redirect("accounts:login")
         messages.error(request, "Registration failed. Please fix the errors below.")
     else:
@@ -36,7 +42,9 @@ class MeritLoginView(LoginView):
         return super().form_valid(form)
 
     def form_invalid(self, form):
-        messages.error(self.request, "Login failed. Check your credentials.")
+        codes = [error.code for error in form.non_field_errors().as_data()]
+        if "pending_approval" not in codes:  # that case already explains itself on the form
+            messages.error(self.request, "Login failed. Check your credentials.")
         return super().form_invalid(form)
 
     def get_success_url(self):
@@ -100,6 +108,7 @@ def admin_dashboard(request):
     counts = {
         "students": User.objects.filter(role=User.Role.STUDENT).count(),
         "instructors": User.objects.filter(role=User.Role.INSTRUCTOR).count(),
+        "pending_instructors": User.objects.filter(role=User.Role.INSTRUCTOR, is_approved=False).count(),
         "admins": User.objects.filter(role=User.Role.ADMIN).count(),
         "total": User.objects.count(),
         "projects": Project.objects.count(),
