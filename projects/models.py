@@ -99,7 +99,14 @@ class ChangeSubmission(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_changes"
     )
     review_note = models.CharField(max_length=500, blank=True)
-    points = models.DecimalField(max_digits=8, decimal_places=1, default=Decimal("0"))
+    points = models.DecimalField(
+        max_digits=8, decimal_places=1, default=Decimal("0"),
+        help_text="Total points earned: word points plus any reviewer bonus.",
+    )
+    bonus_points = models.DecimalField(
+        max_digits=4, decimal_places=1, default=Decimal("0"),
+        help_text="Capped bonus added by the reviewer (already included in points).",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
 
@@ -111,6 +118,11 @@ class ChangeSubmission(models.Model):
 
     def get_absolute_url(self):
         return reverse("projects:change_detail", args=[self.pk])
+
+    @property
+    def word_points(self):
+        """Points from the word count alone (total points minus the reviewer bonus)."""
+        return self.points - self.bonus_points
 
     @property
     def is_pending(self):
