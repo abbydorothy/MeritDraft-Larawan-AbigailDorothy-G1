@@ -270,3 +270,107 @@ class InstructorApprovalTests(TestCase):
         r = self.client.get(reverse("accounts:dashboard_admin"))
         self.assertEqual(r.context["counts"]["pending_instructors"], 2)
         self.assertContains(r, "waiting for approval")
+
+
+class PasswordResetTests(TestCase):
+    OLD = "Pass!12345"
+    NEW = "Brand#New-Pass77"
+
+    def setUp(self):
+        self.user = User.objects.create_user("rita", "rita@example.com", self.OLD, role="student")
+
+    def request_reset(self, email="rita@example.com"):
+        from django.core import mail
+
+        mail.outbox = []
+        return self.client.post(reverse("accounts:password_reset"), {"email": email})
+
+    def reset_link(self):
+        import re
+        from django.core import mail
+
+        self.assertEqual(len(mail.outbox), 1)
+        match = re.search(r"https?://\S+/reset/\S+/", mail.outbox[0].body)
+        self.assertIsNotNone(match, "the email must contain a reset link")
+        return match.group(0)
+
+    def open_link_and_get_form_url(self, link):
+        response = self.client.get(link, follow=True)
+        self.assertEqual(response.status_code, 200)
+        return response.redirect_chain[-1][0], response
+
+    def test_login_page_links_to_the_reset_page(self):
+        self.assertContains(self.client.get(reverse("accounts:login")), reverse("accounts:password_reset"))
+
+    def test_reset_page_is_public(self):
+        self.assertContains(self.client.get(reverse("accounts:password_reset")), "Send reset link")
+
+    def test_email_is_sent_to_a_registered_address_whatever_its_case(self):
+        from django.core import mail
+
+        r = self.request_reset("RITA@Example.com")
+        self.assertRedirects(r, reverse("accounts:password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["rita@example.com"])
+        self.assertEqual(mail.outbox[0].subject, "Reset your MeritDraft password")
+        self.assertIn("rita", mail.outbox[0].body)
+
+    def test_unknown_address_gets_the_same_answer_and_no_email(self):
+        from django.core import mail
+
+        r = self.request_reset("nobody@example.com")
+        self.assertRedirects(r, reverse("accounts:password_reset_done"))  # does not reveal who has an account
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_inactive_account_gets_no_email(self):
+        from django.core import mail
+
+        self.user.is_active = False
+        self.user.save()
+        self.request_reset()
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_full_flow_changes_the_password(self):
+        self.request_reset()
+        url, _ = self.open_link_and_get_form_url(self.reset_link())
+        r = self.client.post(url, {"new_password1": self.NEW, "new_password2": self.NEW})
+        self.assertRedirects(r, reverse("accounts:password_reset_complete"))
+        self.assertFalse(self.client.login(username="rita", password=self.OLD))
+        r = self.client.post(reverse("accounts:login"), {"username": "rita", "password": self.NEW})
+        self.assertRedirects(r, reverse("accounts:dashboard_student"))
+        self.assertTrue(User.objects.get(username="rita").password.startswith("pbkdf2_"))
+
+    def test_a_link_works_only_once(self):
+        self.request_reset()
+        link = self.reset_link()
+        url, _ = self.open_link_and_get_form_url(link)
+        self.client.post(url, {"new_password1": self.NEW, "new_password2": self.NEW})
+        again = self.client.get(link, follow=True)
+        self.assertContains(again, "invalid or has expired")
+
+    def test_a_tampered_link_is_refused(self):
+        self.request_reset()
+        link = self.reset_link()
+        bad = link[:-2] + ("a" if link[-2] != "a" else "b") + "/"
+        self.assertContains(self.client.get(bad, follow=True), "invalid or has expired")
+
+    def test_weak_or_mismatched_passwords_are_refused(self):
+        self.request_reset()
+        url, _ = self.open_link_and_get_form_url(self.reset_link())
+        for first, second in (("password123", "password123"), ("short1!", "short1!"), (self.NEW, "different#Pass88")):
+            r = self.client.post(url, {"new_password1": first, "new_password2": second})
+            self.assertEqual(r.status_code, 200, first)
+        self.assertTrue(User.objects.get(username="rita").check_password(self.OLD))
+
+    def test_links_expire_after_one_hour(self):
+        from django.conf import settings
+
+        self.assertEqual(settings.PASSWORD_RESET_TIMEOUT, 3600)
+
+    def test_a_pending_instructor_can_reset_but_still_needs_approval_to_log_in(self):
+        User.objects.create_user("prof", "prof@example.com", self.OLD, role="instructor", is_approved=False)
+        self.request_reset("prof@example.com")
+        url, _ = self.open_link_and_get_form_url(self.reset_link())
+        self.client.post(url, {"new_password1": self.NEW, "new_password2": self.NEW})
+        r = self.client.post(reverse("accounts:login"), {"username": "prof", "password": self.NEW})
+        self.assertContains(r, "waiting for admin approval")
