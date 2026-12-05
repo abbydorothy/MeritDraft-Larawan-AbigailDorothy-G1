@@ -23,6 +23,8 @@ MeritDraft ties every unit of recognized contribution to an actual, reviewer-app
 | Instructor | Register form, then an admin must approve the account before it can log in | Create classes (each has a code); read-only view of the projects, changes and points **in their own classes only** |
 | Admin | Only an existing admin, via the Django admin panel | Read-only view of every project + user management |
 
+**Password reset:** the login page has a *Forgot your password?* link. The user enters their account email and gets a one-time link that expires after 1 hour. Without `EMAIL_HOST` in `.env`, the email is printed in the terminal that runs `python manage.py runserver` (copy the link from there); fill the `EMAIL_*` values in `.env` (see `.env.example`) to send real emails.
+
 **Classes and class codes:** an approved instructor opens **My classes**, creates a class and shares its 6-character code. Students type the code when they create a project; the code (case, spaces and dashes are ignored) links the project to that class, and the class's instructor can then see it. An instructor cannot open projects from other instructors' classes. Projects created before class codes existed have no class, so only their members and admins can see them; an admin can assign one in the Django admin (**Projects** > the project > *Section*).
 
 To approve an instructor: log in as an admin, open the admin dashboard (it lists the accounts waiting), go to the Django admin **Users** list, tick the instructor accounts and choose **Approve selected instructor accounts** (or untick *Approved* on a single user to revoke access). Instructors who registered before this rule existed stay approved.
@@ -49,7 +51,7 @@ By default, photos are saved in the local `media/` folder. To store them in Supa
 3. Fill the five `SUPABASE_*` values in `.env` (see `.env.example`) and restart the server.
 
 ## Tests
-Run all tests (117 tests; the output should end with `OK`):
+Run all tests (128 tests; the output should end with `OK`):
 ```bash
 python manage.py test
 ```
