@@ -7,7 +7,7 @@ MeritDraft ties every unit of recognized contribution to an actual, reviewer-app
 **Standard features (Project Development 1):** registration, login/logout, role-based dashboards, user profile.
 
 **Core feature (Project Development 2): Project Change Submission & Review**
-1. A student creates a project (a group paper) with a baseline text and becomes its **Leader**.
+1. A student creates a project (a group paper) with a **class code** (given by the instructor) and a baseline text, and becomes its **Leader**.
 2. Leaders add other students to the project as **Leader** or **Member** (roles are per project).
 3. Any project member submits an edited version of the text and tags it **Addition** or **Revision**.
 4. The system generates a word-level diff automatically.
@@ -20,8 +20,10 @@ MeritDraft ties every unit of recognized contribution to an actual, reviewer-app
 | Account role | How created | Can do |
 |---|---|---|
 | Student | Register form | Create projects, take part in projects (per-project role: Leader or Member) |
-| Instructor | Register form, then an admin must approve the account before it can log in | Read-only view of all projects, changes and points |
-| Admin | Only an existing admin, via the Django admin panel | Everything above + user management |
+| Instructor | Register form, then an admin must approve the account before it can log in | Create classes (each has a code); read-only view of the projects, changes and points **in their own classes only** |
+| Admin | Only an existing admin, via the Django admin panel | Read-only view of every project + user management |
+
+**Classes and class codes:** an approved instructor opens **My classes**, creates a class and shares its 6-character code. Students type the code when they create a project; the code (case, spaces and dashes are ignored) links the project to that class, and the class's instructor can then see it. An instructor cannot open projects from other instructors' classes. Projects created before class codes existed have no class, so only their members and admins can see them; an admin can assign one in the Django admin (**Projects** > the project > *Section*).
 
 To approve an instructor: log in as an admin, open the admin dashboard (it lists the accounts waiting), go to the Django admin **Users** list, tick the instructor accounts and choose **Approve selected instructor accounts** (or untick *Approved* on a single user to revoke access). Instructors who registered before this rule existed stay approved.
 
@@ -47,7 +49,7 @@ By default, photos are saved in the local `media/` folder. To store them in Supa
 3. Fill the five `SUPABASE_*` values in `.env` (see `.env.example`) and restart the server.
 
 ## Tests
-Run all tests (102 tests; the output should end with `OK`):
+Run all tests (117 tests; the output should end with `OK`):
 ```bash
 python manage.py test
 ```

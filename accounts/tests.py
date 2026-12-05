@@ -242,16 +242,17 @@ class InstructorApprovalTests(TestCase):
         self.assertIn("is_approved", ma.get_readonly_fields(req, self.pending))
 
     def test_revoked_instructor_with_an_open_session_loses_access(self):
-        from projects.models import Project
+        from projects.models import ClassSection, Project
 
-        project = Project.objects.create(name="Paper", current_text="one two three four five")
         approved = User.objects.create_user("good", "good@x.com", self.PW, role="instructor")
+        section = ClassSection.objects.create(name="IT317 G1", instructor=approved)
+        project = Project.objects.create(name="Paper", current_text="one two three four five", section=section)
         self.client.force_login(approved)
         self.assertEqual(self.client.get(reverse("accounts:dashboard_instructor")).status_code, 200)
         self.assertEqual(self.client.get(reverse("projects:detail", args=[project.pk])).status_code, 200)
         approved.is_approved = False
         approved.save()
-        self.assertFalse(User.objects.get(pk=approved.pk).can_view_all_projects)
+        self.assertFalse(User.objects.get(pk=approved.pk).can_view_project(project))
         self.assertEqual(self.client.get(reverse("accounts:dashboard_instructor")).status_code, 403)
         self.assertEqual(self.client.get(reverse("projects:detail", args=[project.pk])).status_code, 403)
 
