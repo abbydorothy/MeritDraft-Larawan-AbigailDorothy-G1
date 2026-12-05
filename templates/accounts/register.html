@@ -2,7 +2,7 @@
 {% block form_width %} wide{% endblock %}
 {% block auth_content %}
   <h1>Create your account</h1>
-  <p class="lede">Students create and edit projects. Instructors get a read-only view of every project, change and point.</p>
+  <p class="lede">Students create and edit projects. Instructors get a read-only view of every project, change and point once an admin approves their account.</p>
   <form method="post" novalidate>{% csrf_token %}
     {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|striptags }}</div>{% endif %}
     <div class="fields">
