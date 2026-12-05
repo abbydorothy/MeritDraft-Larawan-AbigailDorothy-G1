@@ -16,5 +16,5 @@ class ProjectMembershipAdmin(admin.ModelAdmin):
 
 @admin.register(ChangeSubmission)
 class ChangeSubmissionAdmin(admin.ModelAdmin):
-    list_display = ("id", "project", "author", "tag", "status", "points", "created_at")
+    list_display = ("id", "project", "author", "tag", "status", "points", "bonus_points", "created_at")
     list_filter = ("status", "tag")

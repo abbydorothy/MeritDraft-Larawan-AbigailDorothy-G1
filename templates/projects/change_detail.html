@@ -23,6 +23,8 @@
       <tr><th>Submitted</th><td>{{ change.created_at|date:"M d, Y H:i" }}</td></tr>
       {% if change.note %}<tr><th>Note</th><td>{{ change.note }}</td></tr>{% endif %}
       <tr><th>Words added</th><td><span class="num">{{ added }}</span> <span class="muted">(removed: {{ removed }})</span></td></tr>
+      {% if change.status == 'approved' and change.bonus_points %}<tr><th>Word points</th><td><span class="num">{{ change.word_points|floatformat:1 }}</span></td></tr>
+      <tr><th>Reviewer bonus</th><td><span class="num">+{{ change.bonus_points|floatformat:1 }}</span></td></tr>{% endif %}
       <tr><th>{% if change.status == 'approved' %}Points earned{% else %}Points if approved{% endif %}</th>
         <td>{% if change.status == 'approved' %}<span class="pts">{{ change.points|floatformat:1 }}</span>{% elif change.status == 'pending' %}<span class="pts">{{ preview_points|floatformat:1 }}</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
       {% if change.reviewer %}<tr><th>Reviewed by</th><td>{{ change.reviewer.username }} <span class="muted">on {{ change.reviewed_at|date:"M d, Y H:i" }}</span></td></tr>
@@ -38,6 +40,8 @@
     <form method="post" action="{% url 'projects:change_review' change.pk %}" style="margin-top:1rem">{% csrf_token %}
       <label for="review_note">Review note <span class="muted" style="font-weight:400">(required when rejecting)</span></label>
       <textarea id="review_note" name="review_note" rows="3" maxlength="500"></textarea>
+      <label for="bonus" style="margin-top:1rem">Bonus points <span class="muted" style="font-weight:400">(optional, 0 to {{ max_bonus|floatformat:"-1" }}; only applied when you approve; explain it in the review note)</span></label>
+      <input id="bonus" name="bonus" type="number" min="0" max="{{ max_bonus|floatformat:'-1' }}" step="0.1" value="0">
       <div class="actions" style="margin-top:1.25rem">
         <button class="btn ok" type="submit" name="decision" value="approve">Approve and merge</button>
         <button class="btn danger" type="submit" name="decision" value="reject">Reject</button>

@@ -9,7 +9,7 @@ from django.urls import path, reverse
 
 from accounts.models import User
 
-from .diffing import ADDITION, REVISION, calculate_points, compare
+from .diffing import ADDITION, MAX_BONUS, REVISION, calculate_points, compare
 from .models import ChangeSubmission, Project, ProjectMembership
 
 PW = "Pass!12345"
@@ -293,6 +293,126 @@ class PerProjectPointsTests(Base):
         c2 = self.submit("mem", BASE + " rejected words too")
         self.review("lead", c2, "reject", note="no")
         self.assertEqual(self.p.leaderboard()[0]["points"], Decimal("0"))
+
+
+class BonusTests(Base):
+    """Charter objective 4: the reviewer can apply a capped bonus; it shows in the member's total instantly."""
+
+    def pending_addition(self, words=4, who="mem"):
+        """A fresh pending change that adds `words` new words to the CURRENT official text."""
+        self.p.refresh_from_db()
+        tag = ChangeSubmission.objects.count()
+        extra = " ".join(f"n{tag}x{i}" for i in range(words))
+        return self.submit(who, f"{self.p.current_text} {extra}", "addition")
+
+    def approve_with_bonus(self, change, bonus, note="Strong citation"):
+        self.login("lead")
+        return self.client.post(
+            reverse("projects:change_review", args=[change.pk]),
+            {"decision": "approve", "review_note": note, "bonus": bonus},
+            follow=True,
+        )
+
+    def test_cap_is_ten_points(self):
+        self.assertEqual(MAX_BONUS, Decimal("10"))
+
+    def test_valid_bonus_amounts_are_added_to_word_points(self):
+        for raw in ("", "0", "0.5", "1", "5.5", "9.9", "10"):  # 7 sample cases, including the cap itself
+            with self.subTest(bonus=raw):
+                change = self.pending_addition(words=4)  # 4 word points
+                self.approve_with_bonus(change, raw)
+                change.refresh_from_db()
+                expected_bonus = Decimal(raw or "0")
+                self.assertEqual(change.status, "approved")
+                self.assertEqual(change.bonus_points, expected_bonus)
+                self.assertEqual(change.word_points, Decimal("4"))
+                self.assertEqual(change.points, Decimal("4") + expected_bonus)
+
+    def test_invalid_bonus_is_refused_and_nothing_is_merged(self):
+        for raw in ("10.1", "11", "100", "-1", "-0.5", "abc", "1.25", "NaN", "Infinity"):  # 9 sample cases
+            with self.subTest(bonus=raw):
+                change = self.pending_addition()
+                before = Project.objects.get(pk=self.p.pk).current_text
+                response = self.approve_with_bonus(change, raw)
+                change.refresh_from_db()
+                self.p.refresh_from_db()
+                self.assertEqual(change.status, "pending")
+                self.assertEqual((change.points, change.bonus_points), (Decimal("0"), Decimal("0")))
+                self.assertEqual(self.p.current_text, before)
+                self.assertContains(response, "bonus")
+                change.delete()  # keep the official text and queue clean for the next case
+
+    def test_bonus_needs_a_review_note(self):
+        change = self.pending_addition()
+        response = self.approve_with_bonus(change, "3", note="")
+        change.refresh_from_db()
+        self.assertEqual(change.status, "pending")
+        self.assertContains(response, "explain the bonus")
+        self.approve_with_bonus(change, "3", note="Fixed the key argument")
+        change.refresh_from_db()
+        self.assertEqual((change.status, change.points), ("approved", Decimal("7")))
+
+    def test_bonus_is_ignored_when_rejecting(self):
+        change = self.pending_addition()
+        self.login("lead")
+        self.client.post(
+            reverse("projects:change_review", args=[change.pk]),
+            {"decision": "reject", "review_note": "Off topic", "bonus": "5"},
+        )
+        change.refresh_from_db()
+        self.assertEqual((change.status, change.points, change.bonus_points), ("rejected", Decimal("0"), Decimal("0")))
+
+    def test_bonus_works_on_revisions(self):
+        change = self.submit("mem", BASE.replace("quick", "speedy").replace("lazy", "sleepy"), "revision")  # 1.0 pt
+        self.approve_with_bonus(change, "2")
+        change.refresh_from_db()
+        self.assertEqual((change.word_points, change.bonus_points, change.points), (Decimal("1.0"), Decimal("2"), Decimal("3.0")))
+
+    def test_bonus_updates_the_leaderboard_instantly(self):
+        self.approve_with_bonus(self.pending_addition(words=4), "7")
+        rows = {r["membership"].user.username: r["points"] for r in self.p.leaderboard()}
+        self.assertEqual(rows["mem"], Decimal("11.0"))
+        self.assertEqual(rows["lead"], Decimal("0"))
+
+    def test_bonus_is_per_change_not_per_project(self):
+        for _ in range(2):
+            self.approve_with_bonus(self.pending_addition(words=1), "10")
+        rows = {r["membership"].user.username: r["points"] for r in self.p.leaderboard()}
+        self.assertEqual(rows["mem"], Decimal("22.0"))  # (1 + 10) x 2
+
+    def test_bonus_breakdown_shown_on_change_page(self):
+        change = self.pending_addition()
+        self.approve_with_bonus(change, "2.5")
+        page = self.client.get(reverse("projects:change_detail", args=[change.pk]))
+        self.assertContains(page, "Reviewer bonus")
+        self.assertContains(page, "+2.5")
+
+    def test_bonus_input_only_for_a_reviewing_leader(self):
+        change = self.pending_addition()
+        self.login("lead")
+        self.assertContains(self.client.get(reverse("projects:change_detail", args=[change.pk])), 'name="bonus"')
+        self.login("mem")  # the author cannot review their own change
+        self.assertNotContains(self.client.get(reverse("projects:change_detail", args=[change.pk])), 'name="bonus"')
+        self.login("inst")  # instructors are read-only
+        self.assertNotContains(self.client.get(reverse("projects:change_detail", args=[change.pk])), 'name="bonus"')
+
+    def test_non_leaders_and_authors_cannot_award_a_bonus(self):
+        change = self.pending_addition(who="mem")
+        for who in ("mem", "other", "inst"):
+            self.login(who)
+            response = self.client.post(
+                reverse("projects:change_review", args=[change.pk]),
+                {"decision": "approve", "review_note": "me", "bonus": "10"},
+            )
+            self.assertEqual(response.status_code, 403, who)
+        change.refresh_from_db()
+        self.assertEqual((change.status, change.bonus_points), ("pending", Decimal("0")))
+
+    def test_merge_is_exactly_the_proposed_text_with_a_bonus(self):
+        change = self.pending_addition()
+        self.approve_with_bonus(change, "4")
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.current_text, change.proposed_text)
 
 
 class DashboardTests(Base):

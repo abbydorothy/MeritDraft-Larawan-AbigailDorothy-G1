@@ -12,6 +12,7 @@ MeritDraft ties every unit of recognized contribution to an actual, reviewer-app
 3. Any project member submits an edited version of the text and tags it **Addition** or **Revision**.
 4. The system generates a word-level diff automatically.
 5. Another Leader approves or rejects it. On approval the change is merged into the official text and the author earns points: **1 pt/word for additions, 0.5 pt/word for revisions**.
+   When approving, the reviewer may also add a **capped bonus** (0 to 10 points, one decimal place, with a reason in the review note) for a high-value, low-word-count contribution. The bonus counts toward the member's total immediately.
 6. Each project has its own leaderboard. Points never carry over between projects.
 
 ## Roles
@@ -43,7 +44,7 @@ By default, photos are saved in the local `media/` folder. To store them in Supa
 3. Fill the five `SUPABASE_*` values in `.env` (see `.env.example`) and restart the server.
 
 ## Tests
-Run all tests (60 tests; the output should end with `OK`):
+Run all tests (72 tests; the output should end with `OK`):
 ```bash
 python manage.py test
 ```
