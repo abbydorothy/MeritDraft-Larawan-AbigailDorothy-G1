@@ -77,6 +77,20 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 # Django's default PBKDF2 hasher is used -> passwords are always hashed.
 
+# Email is used for password reset links. With no EMAIL_HOST in .env, emails are printed in the terminal
+# running the server (fine for development). Fill the EMAIL_* values in .env to really send them.
+EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+    EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+    EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").strip().lower() in ("1", "true", "yes", "on")
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "MeritDraft <no-reply@meritdraft.local>")
+PASSWORD_RESET_TIMEOUT = 60 * 60  # a reset link works for 1 hour, and only once
+
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "accounts:dashboard"
 LOGOUT_REDIRECT_URL = "accounts:login"
