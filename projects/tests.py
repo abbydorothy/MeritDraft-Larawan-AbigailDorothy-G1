@@ -9,7 +9,7 @@ from django.urls import path, reverse
 
 from accounts.models import User
 
-from .diffing import ADDITION, MAX_BONUS, REVISION, calculate_points, compare
+from .diffing import ADDITION, MAX_BONUS, MAX_WORDS, REVISION, calculate_points, compare
 from .models import ChangeSubmission, Project, ProjectMembership
 
 PW = "Pass!12345"
@@ -413,6 +413,59 @@ class BonusTests(Base):
         self.approve_with_bonus(change, "4")
         self.p.refresh_from_db()
         self.assertEqual(self.p.current_text, change.proposed_text)
+
+
+class TextLengthCapTests(Base):
+    """The diff must stay fast (charter: under 10 seconds), so texts are capped at MAX_WORDS words."""
+
+    def words(self, n):
+        return " ".join(f"w{i}" for i in range(n))
+
+    def test_limit_is_5000_words(self):
+        self.assertEqual(MAX_WORDS, 5000)
+
+    def test_new_project_baseline_at_the_limit_is_accepted(self):
+        self.login("lead")
+        self.client.post(reverse("projects:create"), {"name": "Big Paper", "description": "", "current_text": self.words(MAX_WORDS)})
+        self.assertTrue(Project.objects.filter(name="Big Paper").exists())
+
+    def test_new_project_baseline_over_the_limit_is_refused(self):
+        self.login("lead")
+        response = self.client.post(
+            reverse("projects:create"), {"name": "Huge Paper", "description": "", "current_text": self.words(MAX_WORDS + 1)}
+        )
+        self.assertContains(response, "too long")
+        self.assertContains(response, "5,001 words")
+        self.assertFalse(Project.objects.filter(name="Huge Paper").exists())
+
+    def test_change_at_the_limit_is_accepted(self):
+        self.login("lead")
+        self.client.post(reverse("projects:create"), {"name": "Big Paper", "description": "", "current_text": self.words(MAX_WORDS - 1)})
+        big = Project.objects.get(name="Big Paper")
+        self.login("lead")
+        self.client.post(reverse("projects:change_create", args=[big.pk]), {"proposed_text": self.words(MAX_WORDS - 1) + " last", "tag": "addition"})
+        self.assertEqual(ChangeSubmission.objects.filter(project=big).count(), 1)
+
+    def test_change_over_the_limit_is_refused(self):
+        self.login("lead")
+        self.client.post(reverse("projects:create"), {"name": "Big Paper", "description": "", "current_text": self.words(MAX_WORDS)})
+        big = Project.objects.get(name="Big Paper")
+        self.login("lead")
+        response = self.client.post(
+            reverse("projects:change_create", args=[big.pk]), {"proposed_text": self.words(MAX_WORDS) + " one more", "tag": "addition"}
+        )
+        self.assertContains(response, "too long")
+        self.assertEqual(ChangeSubmission.objects.filter(project=big).count(), 0)
+
+    def test_editing_a_change_over_the_limit_is_refused(self):
+        change = self.submit("mem", BASE + " fine edit")
+        self.login("mem")
+        response = self.client.post(
+            reverse("projects:change_edit", args=[change.pk]), {"proposed_text": self.words(MAX_WORDS + 5), "tag": "addition"}
+        )
+        self.assertContains(response, "too long")
+        change.refresh_from_db()
+        self.assertTrue(change.proposed_text.endswith("fine edit"))
 
 
 class DashboardTests(Base):
