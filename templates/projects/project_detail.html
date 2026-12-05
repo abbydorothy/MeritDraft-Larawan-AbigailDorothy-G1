@@ -11,6 +11,7 @@
           <a class="btn small danger" href="{% url 'projects:delete' project.pk %}">Delete</a>{% endif %}
       </div>
     </div>
+    <p class="crumb" style="margin-top:.5rem">{% if project.section %}Class: {{ project.section.name }}{% else %}No class assigned{% endif %}</p>
     {% if project.description %}<p class="lede">{{ project.description }}</p>{% endif %}
   </header>
   {% if not membership %}<div class="warn" style="margin-top:0">Read-only view. You are not a member of this project.</div>{% endif %}

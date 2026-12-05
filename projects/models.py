@@ -1,3 +1,4 @@
+import secrets
 from decimal import Decimal
 
 from django.conf import settings
@@ -8,12 +9,45 @@ from django.urls import reverse
 from .diffing import ADDITION, REVISION, compare
 
 
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I, so a code is easy to read out loud
+CODE_LENGTH = 6
+
+
+def generate_class_code():
+    """A random, unused class code such as 'K7M2QX'."""
+    while True:
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+        if not ClassSection.objects.filter(code=code).exists():
+            return code
+
+
+class ClassSection(models.Model):
+    """A class (section) run by one instructor. Students enter its code when they create a project, and
+    the instructor can then see only the projects that carry their class codes."""
+
+    name = models.CharField(max_length=120)
+    code = models.CharField(max_length=8, unique=True, default=generate_class_code, editable=False)
+    instructor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="class_sections")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["instructor", "name"], name="unique_class_name_per_instructor")]
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
 class Project(models.Model):
     """A group paper. The official text only changes through approved changes."""
 
     name = models.CharField(max_length=120)
     description = models.TextField(blank=True)
     current_text = models.TextField("official text")
+    section = models.ForeignKey(
+        ClassSection, null=True, blank=True, on_delete=models.PROTECT, related_name="projects",
+        help_text="The class this project belongs to. Projects made before class codes existed have none; an admin can assign one.",
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="created_projects"
     )
@@ -99,7 +133,14 @@ class ChangeSubmission(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_changes"
     )
     review_note = models.CharField(max_length=500, blank=True)
-    points = models.DecimalField(max_digits=8, decimal_places=1, default=Decimal("0"))
+    points = models.DecimalField(
+        max_digits=8, decimal_places=1, default=Decimal("0"),
+        help_text="Total points earned: word points plus any reviewer bonus.",
+    )
+    bonus_points = models.DecimalField(
+        max_digits=4, decimal_places=1, default=Decimal("0"),
+        help_text="Capped bonus added by the reviewer (already included in points).",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
 
@@ -111,6 +152,11 @@ class ChangeSubmission(models.Model):
 
     def get_absolute_url(self):
         return reverse("projects:change_detail", args=[self.pk])
+
+    @property
+    def word_points(self):
+        """Points from the word count alone (total points minus the reviewer bonus)."""
+        return self.points - self.bonus_points
 
     @property
     def is_pending(self):
