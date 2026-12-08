@@ -17,7 +17,7 @@ class RegistrationForm(UserCreationForm):
     email = forms.EmailField(required=True)
     role = forms.ChoiceField(
         choices=SIGNUP_ROLES, initial=User.Role.STUDENT, required=True,
-        help_text="Admin accounts can only be created by an existing admin.",
+        help_text="Instructor accounts must be approved by an admin before they can log in.",
     )
 
     class Meta:
@@ -39,6 +39,7 @@ class RegistrationForm(UserCreationForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         user.role = self.cleaned_data["role"]  # only Student or Instructor can pass validation
+        user.is_approved = user.role != User.Role.INSTRUCTOR  # instructors wait for an admin to approve them
         if commit:
             user.save()
         return user
@@ -48,7 +49,13 @@ class LoginForm(AuthenticationForm):
     error_messages = {
         **AuthenticationForm.error_messages,
         "invalid_login": "Invalid username or password. Please try again.",
+        "pending_approval": "Your instructor account is waiting for admin approval. You can log in once an admin approves it.",
     }
+
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if user.is_pending_approval:
+            raise forms.ValidationError(self.error_messages["pending_approval"], code="pending_approval")
 
 
 class ProfileForm(forms.ModelForm):

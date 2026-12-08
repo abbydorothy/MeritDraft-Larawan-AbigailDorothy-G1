@@ -8,6 +8,19 @@ REVISION = "revision"
 # 1 point per word for additions, 0.5 point per word for revisions (per the project charter).
 POINTS_PER_WORD = {ADDITION: Decimal("1"), REVISION: Decimal("0.5")}
 
+# A reviewer may add a bonus for a high-value, low-word-count contribution (for example a key citation or a
+# corrected argument). The bonus is capped per change so it can never outweigh real writing.
+MAX_BONUS = Decimal("10")
+
+
+# Longest text (in words) a project may hold. The diff must render in under 10 seconds (charter objective 1);
+# on repetitive text the comparison time grows quickly past this size, so the limit keeps that promise.
+MAX_WORDS = 5000
+
+
+def word_count(text):
+    return len((text or "").split())
+
 
 def compare(old_text, new_text):
     """Compare two texts word by word.
