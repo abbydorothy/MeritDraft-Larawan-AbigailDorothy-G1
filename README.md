@@ -5,7 +5,7 @@ MeritDraft ties every unit of recognized contribution to an actual, reviewer-app
 
 
 ## Live site
-**Deployment link:** https://YOUR-APP-NAME.onrender.com  *(replace with the real link after deploying)*
+**Deployment link:** https://meritdraft-larawan-abigaildorothy-g1.onrender.com
 
 The site runs on Render (free plan) with a Supabase PostgreSQL database, deployed from the `main` branch. Free hosting sleeps after 15 minutes without visitors, so the first page load can take about a minute. Test accounts are listed in [Test accounts](#test-accounts).
 
